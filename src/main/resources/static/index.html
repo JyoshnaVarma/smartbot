@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>SmartBot Chat</title>
+
+<style>
+* { box-sizing: border-box; font-family: "Segoe UI", sans-serif; }
+
+:root {
+  --bg: #eef6ff;
+  --panel: #ffffff;
+  --user: #3b65e4;
+  --bot: #e5e7eb;
+  --text: #111;
+  --accent: #3b65e4;
+}
+
+/* DARK MODE */
+body.dark {
+  --bg: #0b1020;
+  --panel: #0f172a;
+  --user: #2563eb;
+  --bot: #1f2937;
+  --text: #e5e7eb;
+  --accent: #38bdf8;
+}
+
+body {
+  margin: 0;
+  height: 100vh;
+  display: flex;
+  background-color: var(--bg);
+  color: var(--text);
+  overflow: hidden;
+
+  /* ✅ PROFESSIONAL SCATTERED BACKGROUND */
+  background-image: url("data:image/svg+xml;utf8,\
+  <svg xmlns='http://www.w3.org/2000/svg' width='400' height='400'>\
+    <g fill='%233b65e4' fill-opacity='0.10' font-size='22' font-family='Segoe UI'>\
+      <text x='30' y='50'>Java</text>\
+      <text x='200' y='80'>🤖</text>\
+      <text x='120' y='160'>Java</text>\
+      <text x='300' y='200'>🤖</text>\
+      <text x='60' y='260'>Java</text>\
+      <text x='220' y='320'>🤖</text>\
+    </g>\
+  </svg>");
+  background-repeat: repeat;
+  background-size: 420px 420px;
+}
+
+/* SIDEBAR */
+.sidebar {
+  width: 260px;
+  background: var(--panel);
+  padding: 20px;
+  border-right: 1px solid #ccc;
+}
+
+.logo {
+  font-size: 22px;
+  font-weight: bold;
+  color: var(--accent);
+  margin-bottom: 15px;
+}
+
+.new-chat {
+  background: var(--accent);
+  color: white;
+  padding: 10px;
+  border-radius: 6px;
+  cursor: pointer;
+  text-align: center;
+  margin-bottom: 20px;
+}
+
+.history-title {
+  font-weight: bold;
+  margin-bottom: 10px;
+}
+
+.history-item {
+  padding: 6px;
+  font-size: 14px;
+  cursor: pointer;
+  border-radius: 4px;
+}
+.history-item:hover { background: #e0e7ff; }
+
+/* MAIN */
+.main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.header {
+  padding: 15px;
+  font-size: 20px;
+  font-weight: bold;
+  background: var(--panel);
+  border-bottom: 1px solid #ccc;
+  display: flex;
+  justify-content: space-between;
+}
+
+.toggle { cursor: pointer; }
+
+.messages {
+  flex: 1;
+  padding: 20px;
+  overflow-y: auto;
+}
+
+.message {
+  max-width: 85%;
+  padding: 12px;
+  border-radius: 10px;
+  margin-bottom: 12px;
+}
+
+.user {
+  background: var(--user);
+  color: white;
+  margin-left: auto;
+}
+
+.bot {
+  background: var(--bot);
+}
+
+/* TYPING */
+.typing {
+  font-style: italic;
+  opacity: 0.7;
+}
+
+/* CODE BLOCK — BLACK */
+pre {
+  background: #020617;
+  color: #e5e7eb;
+  padding: 16px;
+  border-radius: 8px;
+  overflow-x: auto;
+  margin-top: 10px;
+}
+
+/* TABLE */
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 12px;
+  background: var(--panel);
+}
+
+th, td {
+  border: 1px solid #c7c7c7;
+  padding: 10px;
+}
+
+th {
+  background: var(--accent);
+  color: white;
+}
+
+/* INPUT */
+.input-box {
+  display: flex;
+  padding: 15px;
+  background: var(--panel);
+  border-top: 1px solid #ccc;
+}
+
+.input-box input {
+  flex: 1;
+  padding: 12px;
+  border-radius: 6px;
+  border: 1px solid #ccc;
+}
+
+.input-box button {
+  margin-left: 10px;
+  padding: 12px 20px;
+  background: var(--accent);
+  color: white;
+  border: none;
+  border-radius: 6px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="sidebar">
+  <div class="logo">🤖 SmartBot</div>
+  <div class="new-chat" onclick="createNewChat()">+ New Chat</div>
+  <div class="history-title">History</div>
+  <div id="historyList"></div>
+</div>
+
+<div class="main">
+  <div class="header">
+    SmartBot Chat
+    <div class="toggle" onclick="toggleTheme()">🌙</div>
+  </div>
+
+  <div class="messages" id="messages"></div>
+
+  <div class="input-box">
+    <input id="input" placeholder="Type a message and press Enter"
+      onkeydown="if(event.key==='Enter')sendMessage()">
+    <button onclick="sendMessage()">Send</button>
+  </div>
+</div>
+
+<script>
+const messagesDiv = document.getElementById("messages");
+const historyList = document.getElementById("historyList");
+const input = document.getElementById("input");
+
+let conversations = JSON.parse(localStorage.getItem("smartbot_chats")) || [];
+let activeChatIndex = conversations.length - 1;
+let typingDiv;
+
+function toggleTheme() {
+  document.body.classList.toggle("dark");
+  localStorage.setItem("smartbot_theme",
+    document.body.classList.contains("dark"));
+}
+if (localStorage.getItem("smartbot_theme") === "true")
+  document.body.classList.add("dark");
+
+function save() {
+  localStorage.setItem("smartbot_chats", JSON.stringify(conversations));
+}
+
+function renderHistory() {
+  historyList.innerHTML = "";
+  conversations.forEach((chat, i) => {
+    if (!chat.length) return;
+    const div = document.createElement("div");
+    div.className = "history-item";
+    div.textContent = chat[0].text.slice(0, 40);
+    div.onclick = () => loadChat(i);
+    historyList.appendChild(div);
+  });
+}
+
+function loadChat(i) {
+  activeChatIndex = i;
+  messagesDiv.innerHTML = "";
+  conversations[i].forEach(m => addMessage(m.text, m.type));
+}
+
+function createNewChat() {
+  conversations.push([]);
+  activeChatIndex = conversations.length - 1;
+  save();
+  messagesDiv.innerHTML = "";
+  renderHistory();
+}
+
+function formatBot(text) {
+  if (text.includes("|") && text.includes("\n")) {
+    const lines = text.split("\n").filter(l => l.includes("|"));
+    let html = "<table>";
+    lines.forEach((l, i) => {
+      if (l.includes("---")) return;
+      html += "<tr>" +
+        l.split("|").filter(x => x.trim())
+        .map(c => i === 0 ? `<th>${c}</th>` : `<td>${c}</td>`).join("")
+        + "</tr>";
+    });
+    html += "</table>";
+    return html;
+  }
+
+  return text
+    .replace(/```([\s\S]*?)```/g, (_, c) => `<pre>${c}</pre>`)
+    .replace(/\n/g, "<br>");
+}
+
+function addMessage(text, type) {
+  const div = document.createElement("div");
+  div.className = `message ${type}`;
+  div.innerHTML = type === "bot" ? formatBot(text) : text;
+  messagesDiv.appendChild(div);
+  messagesDiv.scrollTop = messagesDiv.scrollHeight;
+}
+
+async function sendMessage() {
+  const msg = input.value.trim();
+  if (!msg) return;
+
+  addMessage(msg, "user");
+  conversations[activeChatIndex].push({ text: msg, type: "user" });
+  input.value = "";
+
+  typingDiv = document.createElement("div");
+  typingDiv.className = "message bot typing";
+  typingDiv.textContent = "SmartBot is typing...";
+  messagesDiv.appendChild(typingDiv);
+
+  const res = await fetch("/api/chat/message", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(msg)
+  });
+
+  const reply = await res.text();
+  typingDiv.remove();
+
+  addMessage(reply, "bot");
+  conversations[activeChatIndex].push({ text: reply, type: "bot" });
+  save();
+  renderHistory();
+}
+
+if (conversations.length === 0) createNewChat();
+else {
+  loadChat(activeChatIndex);
+  renderHistory();
+}
+</script>
+
+</body>
+</html>
